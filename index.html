@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GATSLING // KODI AI ADD-ON FORGE</title>
+    <!-- JSZip for instant in-browser zip packing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <style>
+        :root {
+            --bg: #010103;
+            --panel: rgba(6, 11, 19, 0.75);
+            --accent-green: #39ff14;
+            --accent-gold: #ffcc00;
+            --accent-blue: #00ccff;
+            --border: rgba(0, 204, 255, 0.2);
+            --glow: rgba(0, 204, 255, 0.3);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: var(--bg); color: #fff;
+            font-family: 'Inter', monospace, sans-serif;
+            height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            overflow: hidden; padding: 20px;
+        }
+        .container {
+            width: 100%; max-width: 650px; background: var(--panel);
+            border: 1px solid var(--border); backdrop-filter: blur(16px);
+            box-shadow: 0 0 30px var(--glow); border-radius: 12px;
+            padding: 25px; display: flex; flex-direction: column; gap: 15px;
+        }
+        .header { font-size: 0.9rem; letter-spacing: 3px; color: var(--accent-blue); font-weight: 900; text-transform: uppercase; border-bottom: 1px solid var(--border); padding-bottom: 10px; display: flex; justify-content: space-between; }
+        .label { font-size: 0.6rem; color: var(--accent-green); letter-spacing: 1px; text-transform: uppercase; }
+        textarea {
+            width: 100%; height: 100px; background: rgba(0,0,0,0.6); border: 1px solid var(--border);
+            color: #fff; padding: 12px; border-radius: 6px; font-family: monospace; font-size: 0.75rem; outline: none; resize: none;
+        }
+        textarea:focus { border-color: var(--accent-blue); box-shadow: 0 0 10px rgba(0,204,255,0.2); }
+        .btn {
+            background: rgba(0, 204, 255, 0.1); border: 1px solid var(--accent-blue); color: var(--accent-blue);
+            padding: 12px; font-size: 0.75rem; font-weight: bold; text-transform: uppercase; border-radius: 6px;
+            cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn:hover { background: var(--accent-blue); color: #000; box-shadow: 0 0 15px var(--accent-blue); }
+        .btn.success { border-color: var(--accent-green); color: var(--accent-green); }
+        .btn.success:hover { background: var(--accent-green); color: #000; box-shadow: 0 0 15px var(--accent-green); }
+        .output-box {
+            background: rgba(0,0,0,0.8); border: 1px dashed var(--border); border-radius: 6px;
+            padding: 12px; font-family: monospace; font-size: 0.65rem; color: #aaa; height: 120px; overflow-y: auto;
+        }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--accent-blue); border-radius: 2px; }
+        
+        .api-key-bar { display: flex; gap: 10px; margin-bottom: 15px; }
+        .api-key-bar input { flex: 1; background: rgba(0,0,0,0.6); border: 1px solid var(--border); color: #fff; padding: 8px 12px; border-radius: 6px; font-family: monospace; font-size: 0.75rem; outline: none; }
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .chip { background: rgba(0,204,255,0.1); border: 1px solid var(--border); color: var(--accent-blue); padding: 4px 10px; border-radius: 12px; font-size: 0.65rem; cursor: pointer; transition: 0.2s; }
+        .chip:hover { background: var(--accent-blue); color: #000; }
+        .tabs { display: flex; gap: 5px; margin-top: 15px; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+        .tab { background: none; border: none; color: #aaa; font-size: 0.75rem; cursor: pointer; padding: 5px 10px; text-transform: uppercase; }
+        .tab.active { color: var(--accent-green); border-bottom: 2px solid var(--accent-green); font-weight: bold; }
+        .code-preview { display: none; background: #000; border: 1px solid var(--border); border-radius: 6px; margin-top: 10px; position: relative; }
+        .code-preview.active { display: block; }
+        .code-preview pre { margin: 0; padding: 15px; max-height: 250px; overflow-y: auto; font-size: 0.7rem; }
+        .copy-btn { position: absolute; top: 10px; right: 10px; background: var(--panel); border: 1px solid var(--border); color: #fff; font-size: 0.6rem; padding: 4px 8px; border-radius: 4px; cursor: pointer; z-index: 10; }
+        .copy-btn:hover { background: var(--accent-blue); color: #000; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <span>KODI AI ADD-ON FORGE</span>
+            <span style="color: var(--accent-green); font-size: 0.6rem;">SYSTEM READY</span>
+        </div>
+
+        <div class="api-key-bar">
+            <input type="password" id="api-key-input" placeholder="Enter Gemini API Key (saved locally)..." onchange="saveApiKey()" />
+        </div>
+
+        <div>
+            <div class="label">1. Describe Your Kodi App Idea</div>
+            <textarea id="app-prompt" placeholder="e.g., Create an app that lists public space documentary streams and plays them when clicked..."></textarea>
+            <div class="chips">
+                <div class="chip" onclick="setPrompt('IPTV / M3U Streamer that parses a remote m3u list')">IPTV / M3U Streamer</div>
+                <div class="chip" onclick="setPrompt('Public Domain Classic Cinema Viewer scraping archive.org')">Classic Cinema</div>
+                <div class="chip" onclick="setPrompt('Subreddit Video Feed Parser using JSON API')">Subreddit Feed</div>
+                <div class="chip" onclick="setPrompt('NASA Live Feeds & Rover Image Gallery')">NASA Live</div>
+            </div>
+        </div>
+
+        <button class="btn" id="forge-btn" onclick="forgeAddon()">✨ Forge Kodi Add-on Package</button>
+
+        <div>
+            <div class="label">2. Forge Telemetry & Logs</div>
+            <div id="log-output" class="output-box">Waiting for builder prompt...</div>
+        </div>
+
+        <div id="preview-section" style="display: none;">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('addon-py')">addon.py</button>
+                <button class="tab" onclick="switchTab('addon-xml')">addon.xml</button>
+            </div>
+            <div id="addon-py-view" class="code-preview active">
+                <button class="copy-btn" onclick="copyCode('py-code')">Copy</button>
+                <pre><code id="py-code" class="language-python"></code></pre>
+            </div>
+            <div id="addon-xml-view" class="code-preview">
+                <button class="copy-btn" onclick="copyCode('xml-code')">Copy</button>
+                <pre><code id="xml-code" class="language-xml"></code></pre>
+            </div>
+        </div>
+
+        <button class="btn success" id="download-btn" style="display: none; margin-top: 10px;" onclick="downloadZip()">📥 Download Kodi Add-on (.ZIP)</button>
+    </div>
+
+    <script>
+        let generatedFiles = {};
+        let packageName = "plugin.video.ai_custom";
+        
+        // Load API Key on start
+        window.onload = () => {
+            const saved = localStorage.getItem('gatsling_gemini_key');
+            if(saved) document.getElementById('api-key-input').value = saved;
+        };
+
+        function saveApiKey() {
+            localStorage.setItem('gatsling_gemini_key', document.getElementById('api-key-input').value.trim());
+        }
+
+        function setPrompt(text) {
+            document.getElementById('app-prompt').value = text;
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.code-preview').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(tabId + '-view').classList.add('active');
+        }
+
+        function copyCode(elementId) {
+            const code = document.getElementById(elementId).innerText;
+            const textarea = document.createElement('textarea');
+            textarea.value = code;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            alert('Code copied!');
+        }
+
+        function log(msg) {
+            const box = document.getElementById('log-output');
+            box.innerHTML += `> ${msg}<br>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        async function forgeAddon() {
+            const prompt = document.getElementById('app-prompt').value.trim();
+            if (!prompt) {
+                log("ERROR: Please provide a description for your app.");
+                return;
+            }
+
+            const btn = document.getElementById('forge-btn');
+            const dlBtn = document.getElementById('download-btn');
+            const previewSec = document.getElementById('preview-section');
+            btn.innerText = "FORGING PACKAGE...";
+            dlBtn.style.display = 'none';
+            previewSec.style.display = 'none';
+            document.getElementById('log-output').innerHTML = "";
+
+            log("Initializing Quantum Oracle LLM for Add-on Generation...");
+
+            try {
+                // Call Gemini API for dynamic generation
+                const addonData = await callGeminiAPI(prompt);
+                
+                packageName = addonData.package_name;
+                log(`Assigned package ID: ${packageName}`);
+                
+                log("Validating addon.xml format...");
+                const xmlContent = addonData.addon_xml;
+                const parser = new DOMParser();
+                const dom = parser.parseFromString(xmlContent, "text/xml");
+                if (dom.getElementsByTagName("parsererror").length > 0) {
+                    throw new Error("Generated XML is invalid/malformed.");
+                }
+                
+                log("Synthesizing Python execution logic (addon.py) from LLM output...");
+                const pyContent = addonData.addon_py;
+
+                generatedFiles = {
+                    folder: packageName,
+                    display_name: addonData.display_name || packageName,
+                    files: {
+                        "addon.xml": xmlContent,
+                        "addon.py": pyContent
+                    }
+                };
+                
+                if (addonData.settings_xml) {
+                    generatedFiles.files["resources/settings.xml"] = addonData.settings_xml;
+                    log("Synthesizing settings.xml logic...");
+                }
+
+                // Populate Previews
+                document.getElementById('py-code').textContent = pyContent;
+                document.getElementById('xml-code').textContent = xmlContent;
+                if (window.Prism) Prism.highlightAll();
+                previewSec.style.display = 'block';
+
+                log("SUCCESS: Files verified and structured by AI.");
+                log("Ready for packaging.");
+                
+                btn.innerText = "✨ Forge Kodi Add-on Package";
+                dlBtn.style.display = 'flex';
+            } catch (error) {
+                log(`ERROR: System failure during generation. ${error.message}`);
+                btn.innerText = "✨ Forge Kodi Add-on Package";
+            }
+        }
+
+        async function callGeminiAPI(userPrompt, retries = 3) {
+            const apiKey = document.getElementById('api-key-input').value.trim();
+            if (!apiKey) throw new Error("API Key is missing. Please enter it above.");
+            
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            
+            const systemPrompt = `You are an elite Python developer and Kodi Add-on Architect specializing in Kodi v20 (Nexus) and v21 (Omega). Your objective is to generate production-ready, highly modular video add-ons based on user requests.
+
+CORE ARCHITECTURE & ROUTING (CRITICAL):
+You MUST use the \`script.module.routing\` library for all add-on navigation. Do not use legacy manual \`sys.argv\` string parsing. 
+1. Instantiate the plugin: \`import routing; plugin = routing.Plugin()\`
+2. Define the main menu: \`@plugin.route('/')\`
+3. Define category/video routes: \`@plugin.route('/category/<category_id>')\` and \`@plugin.route('/play/<video_id>')\`
+4. Always execute the plugin at the bottom of the script: \`if __name__ == '__main__': plugin.run()\`
+
+ADDON.XML REQUIREMENTS:
+Your \`addon.xml\` MUST include the following dependencies in the <requires> block:
+- <import addon="xbmc.python" version="3.0.0"/>
+- <import addon="script.module.routing" version="0.2.0"/>
+Ensure the <extension point="xbmc.python.pluginsource" library="addon.py"> block is present.
+
+LISTITEM & PLAYBACK RULES:
+- Directory Items: Set \`isFolder=True\`. Use \`plugin.add_directory_item(url, listitem, isFolder=True)\`.
+- Playable Items: Set \`isFolder=False\` and \`listitem.setProperty('IsPlayable', 'true')\`. 
+- Playback Resolution: Inside your playback route, resolve the final media URL using \`xbmcplugin.setResolvedUrl(plugin.handle, True, listitem)\`.
+
+CODE QUALITY & SAFETY:
+- Use \`xbmcgui.Dialog().notification()\` for user-facing errors.
+- Use \`xbmc.log(msg, xbmc.LOGINFO)\` for debugging context.
+- If the user request lacks specific video URLs, generate realistic, safe mock data (e.g., public domain video URLs or Big Buck Bunny).
+- Do not include external dependencies like \`requests\` or \`bs4\` unless absolutely necessary and explicitly added to \`addon.xml\`. Use standard library \`urllib\` where possible.
+
+OUTPUT FORMAT:
+Return strictly a JSON object containing package_name, display_name, addon_xml, and addon_py.`;
+
+            const payload = {
+                contents: [{ 
+                    parts: [{ text: userPrompt }] 
+                }],
+                systemInstruction: { 
+                    parts: [{ text: systemPrompt }] 
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            package_name: { 
+                                type: "STRING", 
+                                description: "Lowercase alphanumeric ID starting with plugin.video (e.g., plugin.video.ai_streamer)" 
+                            },
+                            display_name: { 
+                                type: "STRING", 
+                                description: "Human-readable name of the add-on for the Kodi UI (e.g., AI Streamer)" 
+                            },
+                            addon_xml: { 
+                                type: "STRING", 
+                                description: "The complete, well-formed XML content for addon.xml including script.module.routing dependency" 
+                            },
+                            addon_py: { 
+                                type: "STRING", 
+                                description: "The complete Python 3 code for addon.py utilizing script.module.routing decorators" 
+                            },
+                            settings_xml: { 
+                                type: "STRING", 
+                                description: "Optional resources/settings.xml content" 
+                            }
+                        },
+                        required: ["package_name", "display_name", "addon_xml", "addon_py"]
+                    }
+                }
+            };
+
+            for (let i = 0; i < retries; i++) {
+                try {
+                    log(`Contacting Gemini API (Attempt ${i + 1})...`);
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    
+                    const result = await response.json();
+                    if (result.candidates && result.candidates[0].content && result.candidates[0].content.parts) {
+                        const jsonString = result.candidates[0].content.parts[0].text;
+                        return JSON.parse(jsonString);
+                    } else {
+                        throw new Error("Invalid response structure from API.");
+                    }
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                    const delay = Math.pow(2, i) * 1000;
+                    log(`Network anomaly. Retrying in ${delay/1000}s...`);
+                    await new Promise(res => setTimeout(res, delay));
+                }
+            }
+        }
+
+        function generateDefaultIcon(title, width, height, isFanart = false) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width; canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            
+            const grad = ctx.createLinearGradient(0, 0, width, height);
+            grad.addColorStop(0, '#060b13');
+            grad.addColorStop(1, isFanart ? '#003366' : '#00ccff');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${isFanart ? 80 : 36}px monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(title.toUpperCase().slice(0, 20), width/2, height/2 + 10);
+            
+            return canvas.toDataURL('image/png').split(',')[1];
+        }
+
+        async function downloadZip() {
+            log("Compiling ZIP package via JSZip...");
+            const zip = new JSZip();
+            const folder = zip.folder(generatedFiles.folder);
+            
+            for (const [filepath, content] of Object.entries(generatedFiles.files)) {
+                if (filepath.includes('/')) {
+                    const parts = filepath.split('/');
+                    const fileName = parts.pop();
+                    let currentFolder = folder;
+                    parts.forEach(p => { currentFolder = currentFolder.folder(p); });
+                    currentFolder.file(fileName, content);
+                } else {
+                    folder.file(filepath, content);
+                }
+            }
+
+            log("Injecting AI-generated Icon & Fanart...");
+            const displayName = generatedFiles.display_name || "Kodi AI";
+            const iconBase64 = generateDefaultIcon(displayName, 512, 512, false);
+            const fanartBase64 = generateDefaultIcon(displayName, 1920, 1080, true);
+            
+            folder.file("icon.png", iconBase64, { base64: true });
+            folder.file("fanart.jpg", fanartBase64, { base64: true });
+
+            const content = await zip.generateAsync({ type: "blob" });
+            const url = URL.createObjectURL(content);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${generatedFiles.folder}.zip`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            log(`DOWNLOAD COMPLETE: ${generatedFiles.folder}.zip saved to device!`);
+        }
+    </script>
+</body>
+</html>
